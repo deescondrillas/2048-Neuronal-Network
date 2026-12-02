@@ -20,9 +20,9 @@ class Network:
 
   def __init__(self, sizes=(256, 256, 1)):
     rng = np.random.default_rng()
-    # Inicialización He: varianza 2/n_in mantiene estable la escala de las activaciones ReLU
     self.W = [rng.normal(0, np.sqrt(2 / n_in), (n_out, n_in)) for n_in, n_out in zip(sizes[:-1], sizes[1:])]
     self.b = [np.zeros(n_out) for n_out in sizes[1:]]
+    self.score = 0
 
   def forward(self, x):
     '''Valor de un tablero codificado (256,) o de varios (n, 256).
@@ -34,7 +34,7 @@ class Network:
     return self.a[-1][..., 0]
 
   def train(self, x, target, lr):
-    '''Un paso de descenso de gradiente sobre (V(x) − objetivo)² / 2, para un tablero.
+    '''Un paso de descenso de gradiente sobre (V(x) - objetivo)² / 2, para un tablero.
     Retropropagación: delta es dError/dz de cada capa, empezando por la salida.'''
     delta = np.atleast_1d(self.forward(x) - target)
     for l in reversed(range(len(self.W))):
@@ -45,13 +45,16 @@ class Network:
       self.b[l] -= lr * grad_b
 
   def save(self, path):
-    np.savez(path, **{f"W{l}": W for l, W in enumerate(self.W)}, **{f"b{l}": b for l, b in enumerate(self.b)})
+    '''Guarda los pesos y el mejor promedio, para que --resume no los reemplace por unos peores'''
+    np.savez(path, score=self.score, **{f"W{l}": W for l, W in enumerate(self.W)}, **{f"b{l}": b for l, b in enumerate(self.b)})
 
   @classmethod
   def load(cls, path):
-    '''Las capas se deducen de las matrices guardadas (W0, b0, W1, b1, …)'''
+    '''Las capas se deducen de las matrices guardadas (score, W0, b0, W1, b1, …)'''
     data = np.load(path)
     net = cls()
-    net.W = [data[f"W{l}"] for l in range(len(data.files) // 2)]
-    net.b = [data[f"b{l}"] for l in range(len(data.files) // 2)]
+    layers = range(len(data.files) // 2)
+    net.W = [data[f"W{l}"] for l in layers]
+    net.b = [data[f"b{l}"] for l in layers]
+    net.score = float(data["score"])
     return net

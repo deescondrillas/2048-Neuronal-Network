@@ -137,7 +137,7 @@ def play(net, rng, enc, scale, lr=0.0):
   return score, 1 << int(board.max())
 
 
-TILES = (256, 512, 1024, 2048, 4096)
+TILES = (256, 512, 1024, 2048, 4096, 8192)
 
 def main():
   p = argparse.ArgumentParser()

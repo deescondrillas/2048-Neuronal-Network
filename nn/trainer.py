@@ -56,8 +56,9 @@ def train(net, games, lr, path, every=500):
   '''Aprendizaje TD(0) sobre tableros resultantes:
        V(tablero anterior) ← puntos del siguiente movimiento + V(siguiente tablero)
   Al perder, el objetivo es 0. Cada `every` juegos imprime estadísticas y guarda
-  los pesos en `path` si el promedio de puntos es el mejor hasta ahora.'''
-  game, best, scores, tiles, start = Game(), 0, [], [], time.time()
+  los pesos en `path` si el promedio de puntos supera net.score (el mejor hasta ahora,
+  también el de entrenamientos anteriores al usar --resume).'''
+  game, scores, tiles, start = Game(), [], [], time.time()
   every = min(every, games)
   for n in range(1, games + 1):
     rate = lr * (1 - 0.9 * n / games)  # baja de lr a lr/10: pasos finos al final estabilizan los pesos
@@ -69,13 +70,13 @@ def train(net, games, lr, path, every=500):
         net.train(encode(prev), gain / SCALE + net.forward(encode(after)), rate)
       prev = after
       game.move(turns)
-    net.train(encode(prev), 0.0, rate)  # fin del juego: ya no hay más puntos
+    net.train(encode(prev), 0.0, rate)
     scores.append(game.score)
     tiles.append(game.matrix.max())
     if n % every == 0:
       avg, reached = np.mean(scores), 100 * np.mean(np.array(tiles) >= 2048)
       print(f"juego {n:>6} | promedio {avg:>6.0f} | 2048 en {reached:5.1f} % | máx {max(tiles):>5} | {time.time() - start:>5.0f} s", flush=True)
-      if avg > best:
-        best = avg
+      if avg > net.score:
+        net.score = avg
         net.save(path)
       scores, tiles = [], []

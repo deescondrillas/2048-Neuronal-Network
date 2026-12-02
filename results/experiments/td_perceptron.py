@@ -2,8 +2,8 @@
 # Same TD training as td.py, but the network is a list of layers of Perceptron objects.
 # Used only to measure speed and check it learns the same as the matrix version.
 
-import numpy as np
 import argparse, time
+import numpy as np
 import td
 
 

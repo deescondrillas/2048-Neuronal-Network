@@ -20,6 +20,7 @@ Flechas o WASD para jugar. Con `results/weights.npz` presente, el botón **Watch
 python train.py --games 100000            # escribe results/weights.npz (el mejor promedio)
 python train.py --games 10000 --resume    # continuar desde results/weights.npz
 ```
+`--resume` continúa donde terminó el entrenamiento anterior: con la tasa de aprendizaje final (0.001, bajando a 0.0001) y solo reemplaza `weights.npz` si supera el mejor promedio guardado en él.
 Cada 500 juegos imprime el promedio de puntos, el % de juegos que llegó a 2048, la ficha máxima y el tiempo.
 Las capas ocultas y la tasa de aprendizaje se cambian en `HIDDEN` y `LR` dentro de [train.py](train.py).
 
@@ -48,8 +49,22 @@ Al perder, el objetivo es 0. El ajuste es un paso de descenso de gradiente sobre
 
 ## Resultados
 
-### Entrenamiento final (256 neuronas, 100 000 juegos)
-*En curso.* El registro completo está en [results/train.log](results/train.log).
+### Entrenamiento final (256 neuronas, 100 000 juegos, 7.9 h)
+Evaluación de `results/weights.npz` en 100 juegos con semilla fija:
+
+| | Promedio | 1024 | 2048 | 4096 | 8192 |
+|---|---|---|---|---|---|
+| Sin lookahead | 44 863 | 93 % | 82 % | 48 % | 0 % |
+| **Con lookahead (UI)** | **74 388** | **100 %** | **100 %** | **96 %** | **3 %** |
+
+Curva de aprendizaje (promedio de cada bloque de 500 juegos de entrenamiento, sin lookahead):
+
+| Juegos | 5 000 | 10 000 | 20 000 | 40 000 | 60 000 | 80 000 | 100 000 |
+|---|---|---|---|---|---|---|---|
+| Promedio | 14 510 | 18 866 | 22 758 | 27 077 | 33 549 | 41 639 | 51 648 |
+| 2048 | 13 % | 42 % | 60 % | 60 % | 71 % | 80 % | 90 % |
+
+La curva sigue subiendo al final: más juegos todavía mejorarían la red. Registro completo en [results/train.log](results/train.log).
 
 ### Experimentos: qué hace falta para llegar a 2048
 La versión anterior (DQN: 16 entradas `log2(ficha)/16`, 4 salidas, replay buffer, red objetivo, Adam) nunca pasó de la ficha 512, aunque se le dieran más juegos o más capas.
@@ -85,7 +100,7 @@ La versión anterior (DQN: 16 entradas `log2(ficha)/16`, 4 salidas, replay buffe
 - **TD + one-hot** es el cambio decisivo: con 1 000 juegos ya supera todo lo que logró el DQN.
 - **Una capa ancha** gana a varias capas: con dos capas el aprendizaje fue más lento e inestable.
 - **Un solo perceptrón** (sin capa oculta) se estanca en ~4 000 puntos: la capa oculta es la que combina fichas en patrones.
-- **El lookahead** es lo que acerca a "2048 en cada juego": con los mismos pesos pasa de ~25 % a ~88 %.
+- **El lookahead** es lo que acerca a "2048 en cada juego": con los mismos pesos pasa de ~25 % a ~88 % (y de 82 % a 100 % con la red final).
 - **Objetos `Perceptron`** (una neurona a la vez) aprenden exactamente lo mismo que la versión con matrices, pero 5× más lento con 64 neuronas y 10× con 256. Por eso la red usa matrices.
 
 Scripts y registros de cada corrida en [results/experiments/](results/experiments/) (`./run.sh probe|a|b|eval`).
