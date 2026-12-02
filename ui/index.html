@@ -1,3 +1,8 @@
+<!-- UI del tablero de juego
+       - Franco De Escondrillas | A01739410
+       - Octavio Hernández Loyo | A01739304
+     Fecha: 2026-12-03 -->
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -128,7 +133,6 @@
     font-weight: 800;
   }
   .board.over .overlay { visibility: visible; opacity: 1; transition: opacity var(--fade) ease-in; }
-  .hint { margin-top: 12px; color: #7a7a7a; font-size: 13px; text-align: center; }
 </style>
 </head>
 <body>
@@ -143,7 +147,6 @@
     <div class="tiles" id="tiles"></div>
     <div class="overlay">Game over<button id="retry">Try again</button></div>
   </div>
-  <p class="hint" id="hint">Arrow keys or WASD to play</p>
 </main>
 
 <script>
@@ -262,15 +265,12 @@
   }
 
   const aiBtn = document.getElementById("ai");
-  const hint = document.getElementById("hint");
-  const ARROWS = { left: "←", up: "↑", right: "→", down: "↓" };
   let autoplay = false;
   let aiTimer = null;
 
   function setAutoplay(on) {
     autoplay = on;
     aiBtn.setAttribute("aria-pressed", on);
-    hint.textContent = on ? "AI playing…" : "Arrow keys or WASD to play";
     clearTimeout(aiTimer);
     if (on) send("ai");
   }
@@ -281,9 +281,8 @@
     if ("model" in msg) { aiBtn.disabled = !msg.model; if (msg.model) aiBtn.title = ""; return; }
     inFlight = Math.max(0, inFlight - 1);
     render(msg);
-    if (msg.ai) hint.textContent = `AI played ${ARROWS[msg.ai]}`;
     if (autoplay && msg.game_over) setAutoplay(false);
-    else if (autoplay) aiTimer = setTimeout(() => send("ai"), SLIDE_MS + 40);
+    else if (autoplay) aiTimer = setTimeout(() => send("ai"), SLIDE_MS + 0);
   };
 
   function send(action) {

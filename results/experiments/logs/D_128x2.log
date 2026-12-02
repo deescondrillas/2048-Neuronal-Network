@@ -1,0 +1,27 @@
+random baseline: avg 1159 | tiles {16: 1, 32: 4, 64: 18, 128: 21, 256: 6}
+game    500 | eps 0.90 | train avg    1099 max   3208 | eval avg    1621 max tile   256 | tiles {64: 6, 128: 9, 256: 5} | loss 0.0278 | 20s
+  saved .local/results/D_128x2.npz (eval avg 1621)
+game   1000 | eps 0.80 | train avg    1108 max   3124 | eval avg    1316 max tile   128 | tiles {64: 8, 128: 12} | loss 0.0371 | 41s
+game   1500 | eps 0.71 | train avg    1149 max   3404 | eval avg    1365 max tile   256 | tiles {32: 2, 64: 5, 128: 11, 256: 2} | loss 0.0374 | 66s
+game   2000 | eps 0.61 | train avg    1139 max   3824 | eval avg    2127 max tile   512 | tiles {32: 1, 64: 3, 128: 7, 256: 7, 512: 2} | loss 0.0362 | 89s
+  saved .local/results/D_128x2.npz (eval avg 2127)
+game   2500 | eps 0.51 | train avg    1173 max   4892 | eval avg    1697 max tile   256 | tiles {64: 5, 128: 10, 256: 5} | loss 0.0349 | 113s
+game   3000 | eps 0.41 | train avg    1167 max   3604 | eval avg    1878 max tile   512 | tiles {64: 6, 128: 11, 256: 2, 512: 1} | loss 0.0340 | 138s
+game   3500 | eps 0.31 | train avg    1229 max   3520 | eval avg    1955 max tile   512 | tiles {64: 6, 128: 7, 256: 6, 512: 1} | loss 0.0328 | 164s
+game   4000 | eps 0.22 | train avg    1270 max   3264 | eval avg    2505 max tile   512 | tiles {64: 3, 128: 9, 256: 5, 512: 3} | loss 0.0309 | 191s
+  saved .local/results/D_128x2.npz (eval avg 2505)
+game   4500 | eps 0.12 | train avg    1361 max   4068 | eval avg    1820 max tile   256 | tiles {64: 6, 128: 8, 256: 6} | loss 0.0299 | 222s
+game   5000 | eps 0.02 | train avg    1788 max   7444 | eval avg    2934 max tile   512 | tiles {64: 2, 128: 7, 256: 8, 512: 3} | loss 0.0262 | 258s
+  saved .local/results/D_128x2.npz (eval avg 2934)
+game   5500 | eps 0.02 | train avg    2363 max   7908 | eval avg    4213 max tile   512 | tiles {128: 5, 256: 10, 512: 5} | loss 0.0212 | 298s
+  saved .local/results/D_128x2.npz (eval avg 4213)
+game   6000 | eps 0.02 | train avg    2389 max   7240 | eval avg    2880 max tile   512 | tiles {32: 1, 64: 1, 128: 7, 256: 9, 512: 2} | loss 0.0201 | 339s
+game   6500 | eps 0.02 | train avg    2496 max   9900 | eval avg    2846 max tile   512 | tiles {64: 4, 128: 6, 256: 7, 512: 3} | loss 0.0200 | 376s
+game   7000 | eps 0.02 | train avg    2371 max   7860 | eval avg    2734 max tile   512 | tiles {64: 2, 128: 6, 256: 10, 512: 2} | loss 0.0206 | 412s
+game   7500 | eps 0.02 | train avg    2381 max   7292 | eval avg    2675 max tile   512 | tiles {32: 1, 128: 7, 256: 11, 512: 1} | loss 0.0202 | 448s
+game   8000 | eps 0.02 | train avg    2333 max   8148 | eval avg    3046 max tile   512 | tiles {64: 3, 128: 5, 256: 8, 512: 4} | loss 0.0210 | 483s
+game   8500 | eps 0.02 | train avg    2437 max   8328 | eval avg    2738 max tile   512 | tiles {64: 2, 128: 6, 256: 9, 512: 3} | loss 0.0201 | 519s
+game   9000 | eps 0.02 | train avg    2512 max   8444 | eval avg    3230 max tile   512 | tiles {128: 6, 256: 12, 512: 2} | loss 0.0203 | 557s
+game   9500 | eps 0.02 | train avg    2520 max   8064 | eval avg    2404 max tile   512 | tiles {32: 1, 64: 4, 128: 6, 256: 6, 512: 3} | loss 0.0200 | 595s
+game  10000 | eps 0.02 | train avg    2527 max   7988 | eval avg    3753 max tile   512 | tiles {64: 1, 128: 5, 256: 8, 512: 6} | loss 0.0199 | 633s
+best eval avg 4213 -> .local/results/D_128x2.npz

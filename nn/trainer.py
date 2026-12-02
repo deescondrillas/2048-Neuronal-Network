@@ -1,136 +1,81 @@
-from nn.network import Network, encode
-from engine.game_2048 import Game
+# Elección de movimientos y entrenamiento TD(0)
+#   - Franco De Escondrillas | A01739410
+#   - Octavio Hernández Loyo | A01739304
+# Fecha: 2026-12-03
+
+from engine.game_2048 import Game, slide
+from nn.network import encode
 import numpy as np
 import time
 
-
-def choose(net, game, valid=None):
-  # Best-ranked move that changes the board; never stalls on an illegal top choice.
-  valid = game.valid_moves() if valid is None else valid
-  q = net.forward(encode(game.matrix)[None])[0]
-  return int(np.argmax(np.where(valid, q, -np.inf)))
+SCALE = 1000  # puntos → escala de la red (un 2048 vale 2.048)
 
 
-def reward(gain, ended):
-  # log2 keeps a 2048 merge (~11) from drowning out the many small merges that lead to it.
-  return -1.0 if ended else np.log2(gain + 1) / 16
+def afterstates(matrix):
+  '''Movimientos válidos: (dirección, tablero resultante antes de la ficha nueva, puntos).
+  La red valora estos tableros intermedios: son lo único que el jugador controla;
+  la ficha que aparece después es azar.'''
+  options = []
+  for turns in range(4):
+    after, gain, _ = slide(matrix, turns)
+    if not np.array_equal(after, matrix):
+      options.append((turns, after, gain))
+  return options
+
+def values(net, options):
+  '''Puntos ganados + lo que la red espera ganar desde el tablero resultante'''
+  return np.array([gain for _, _, gain in options]) / SCALE + net.forward(encode([after for _, after, _ in options]))
+
+def expected(net, after):
+  '''Promedio, sobre cada ficha que puede aparecer (2: 90 %, 4: 10 %), del mejor movimiento siguiente.
+  Expectimax de un paso: con los mismos pesos sube mucho el % de juegos que llegan a 2048.'''
+  empty = np.argwhere(after == 0)
+  total = 0.0
+  for i, j in empty:
+    for tile, p in ((2, 0.9), (4, 0.1)):
+      board = after.copy()
+      board[i, j] = tile
+      options = afterstates(board)
+      total += p * (values(net, options).max() if options else 0.0)
+  return total / len(empty)
+
+def choose(net, matrix, lookahead=True):
+  '''Mejor movimiento (dirección, tablero, puntos) o None si el juego terminó.
+  lookahead=False (rápido) se usa al entrenar; lookahead=True al jugar en la UI.'''
+  options = afterstates(matrix)
+  if not options:
+    return None
+  if lookahead:
+    q = [gain / SCALE + expected(net, after) for _, after, gain in options]
+  else:
+    q = values(net, options)
+  return options[int(np.argmax(q))]
 
 
-class Replay:
-
-  def __init__(self, capacity, rng):
-    self.capacity, self.rng = capacity, rng
-    self.s = np.zeros((capacity, 16))
-    self.a = np.zeros(capacity, dtype=int)
-    self.r = np.zeros(capacity)
-    self.s2 = np.zeros((capacity, 16))
-    self.done = np.zeros(capacity, dtype=bool)
-    self.valid2 = np.zeros((capacity, 4), dtype=bool)
-    self.size = self.head = 0
-
-  def add(self, s, a, r, s2, done, valid2):
-    i = self.head
-    self.s[i], self.a[i], self.r[i], self.s2[i], self.done[i], self.valid2[i] = s, a, r, s2, done, valid2
-    self.head = (i + 1) % self.capacity
-    self.size = min(self.size + 1, self.capacity)
-
-  def sample(self, n):
-    i = self.rng.integers(self.size, size=n)
-    return self.s[i], self.a[i], self.r[i], self.s2[i], self.done[i], self.valid2[i]
-
-
-class DQNTrainer:
-
-  def __init__(self, net=None, seed=None, gamma=0.95, lr=1e-4, batch=64, buffer=50_000,
-               warmup=2_000, train_every=4, sync_every=2_000,
-               eps_start=1.0, eps_end=0.02, eps_decay_games=500):
-    self.rng = np.random.default_rng(seed)
-    self.net = net or Network(seed=seed, optimizer="adam", clip=10.0)
-    self.target = self.net.copy()
-    self.replay = Replay(buffer, self.rng)
-    self.game = Game(seed=seed)
-    self.gamma, self.lr, self.batch = gamma, lr, batch
-    self.warmup, self.train_every, self.sync_every = warmup, train_every, sync_every
-    self.eps_start, self.eps_end, self.eps_decay_games = eps_start, eps_end, eps_decay_games
-    self.steps = self.games = 0
-
-  @property
-  def epsilon(self):
-    frac = min(1.0, self.games / self.eps_decay_games)
-    return self.eps_start + frac * (self.eps_end - self.eps_start)
-
-  def play_game(self):
-    game = self.game
+def train(net, games, lr, path, every=500):
+  '''Aprendizaje TD(0) sobre tableros resultantes:
+       V(tablero anterior) ← puntos del siguiente movimiento + V(siguiente tablero)
+  Al perder, el objetivo es 0. Cada `every` juegos imprime estadísticas y guarda
+  los pesos en `path` si el promedio de puntos es el mejor hasta ahora.'''
+  game, best, scores, tiles, start = Game(), 0, [], [], time.time()
+  every = min(every, games)
+  for n in range(1, games + 1):
+    rate = lr * (1 - 0.9 * n / games)  # baja de lr a lr/10: pasos finos al final estabilizan los pesos
     game.reset()
-    losses = []
-    valid = game.valid_moves()
-    while not game.game_over and valid.any():
-      s = encode(game.matrix)
-      if self.rng.random() < self.epsilon:
-        a = int(self.rng.choice(np.flatnonzero(valid)))
-      else:
-        a = choose(self.net, game, valid)
-      before = game.score
-      game.move(a)
-      valid = game.valid_moves()
-      done = game.game_over or not valid.any()
-      self.replay.add(s, a, reward(game.score - before, done), encode(game.matrix), done, valid)
-      self.steps += 1
-      if self.replay.size >= self.warmup and self.steps % self.train_every == 0:
-        losses.append(self.learn())
-      if self.steps % self.sync_every == 0:
-        self.target = self.net.copy()
-    self.games += 1
-    return int(game.score), int(game.matrix.max()), float(np.mean(losses)) if losses else None
-
-  def learn(self):
-    s, a, r, s2, done, valid2 = self.replay.sample(self.batch)
-    # Double DQN: the online net picks the next move, the target net values it.
-    best = np.argmax(np.where(valid2, self.net.forward(s2), -np.inf), axis=1)
-    q_next = self.target.forward(s2)[np.arange(len(best)), best]
-    targets = r + self.gamma * np.where(done, 0.0, q_next)
-    return self.net.train_batch(s, a, targets, self.lr)
-
-  def train(self, games, log_every=50, eval_games=20, save_path=None, log=print):
-    best_avg = -1
-    window, start = [], time.time()
-    for _ in range(games):
-      window.append(self.play_game())
-      if self.games % log_every:
-        continue
-      scores, tiles, losses = zip(*window)
-      losses = [x for x in losses if x is not None]
-      ev = evaluate(self.net, eval_games, seed=self.games)
-      log(f"game {self.games:>6} | eps {self.epsilon:.2f} | train avg {np.mean(scores):>7.0f} "
-          f"max {max(scores):>6} | eval avg {ev['avg']:>7.0f} max tile {ev['max_tile']:>5} "
-          f"| tiles {ev['tiles']} | loss {np.mean(losses) if losses else float('nan'):.4f} "
-          f"| {time.time() - start:.0f}s")
-      if save_path and ev["avg"] > best_avg:
-        best_avg = ev["avg"]
-        self.net.save(save_path)
-        log(f"  saved {save_path} (eval avg {best_avg:.0f})")
-      window = []
-    return best_avg
-
-
-def evaluate(net, games=20, seed=None, policy=None):
-  # Greedy play, no exploration. policy=None uses the net; pass "random" for a baseline.
-  rng = np.random.default_rng(seed)
-  game = Game(seed=seed)
-  scores, tiles = [], []
-  for _ in range(games):
-    game.reset()
-    valid = game.valid_moves()
-    while not game.game_over and valid.any():
-      a = int(rng.choice(np.flatnonzero(valid))) if policy == "random" else choose(net, game, valid)
-      game.move(a)
-      valid = game.valid_moves()
-    scores.append(int(game.score))
-    tiles.append(int(game.matrix.max()))
-  counts = dict(zip(*np.unique(tiles, return_counts=True)))
-  return {
-    "avg": float(np.mean(scores)),
-    "max": max(scores),
-    "max_tile": max(tiles),
-    "tiles": {int(k): int(v) for k, v in sorted(counts.items())},
-  }
+    prev = None
+    while move := choose(net, game.matrix, lookahead=False):
+      turns, after, gain = move
+      if prev is not None:
+        net.train(encode(prev), gain / SCALE + net.forward(encode(after)), rate)
+      prev = after
+      game.move(turns)
+    net.train(encode(prev), 0.0, rate)  # fin del juego: ya no hay más puntos
+    scores.append(game.score)
+    tiles.append(game.matrix.max())
+    if n % every == 0:
+      avg, reached = np.mean(scores), 100 * np.mean(np.array(tiles) >= 2048)
+      print(f"juego {n:>6} | promedio {avg:>6.0f} | 2048 en {reached:5.1f} % | máx {max(tiles):>5} | {time.time() - start:>5.0f} s", flush=True)
+      if avg > best:
+        best = avg
+        net.save(path)
+      scores, tiles = [], []

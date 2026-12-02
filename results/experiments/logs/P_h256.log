@@ -1,0 +1,2 @@
+Net            hidden [256]: 300 games in 31.1s, avg 4406, last scores [5444, 5828, 6020]
+PerceptronNet  hidden [256]: 300 games in 306.9s, avg 4406, last scores [5444, 5828, 6020]

@@ -1,3 +1,5 @@
+__pycache__/
+.DS_Store
 *.local/
 .venv/
-__pycache__/
+results/experiments/logs/*.npz
