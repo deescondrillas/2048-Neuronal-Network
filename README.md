@@ -2,36 +2,45 @@
 
 ```mermaid
 block-beta
-  columns 24
-  i001((" ")) space:14 h001((" ")) space:8
-  space:24
-  space:24
-  space:24
-  i002((" ")) space:14 h002((" ")) space:8
-  space:24
-  space:24
-  space:24
-  i003((" ")) space:14 h003((" ")) space:8
-  space:24
-  space:24
-  space:24
-  i004((" ")) space:14 h004((" ")) space:8
-  space:24
-  space:23 o001((" "))
-  space:24
-  i005((" ")) space:14 h005((" ")) space:8
-  space:24
-  space:24
-  space:24
-  i006((" ")) space:14 h006((" ")) space:8
-  space:24
-  space:24
-  space:24
-  i007((" ")) space:14 h007((" ")) space:8
-  space:24
-  space:24
-  space:24
-  i008((" ")) space:14 h008((" ")) space:8
+  columns 38
+  space:8 i001((" ")) space:20 h001((" ")) space:8
+  space:38
+  space:38
+  space:38
+  space:8 i002((" ")) space:20 h002((" ")) space:8
+  space:38
+  space:38
+  space:38
+  space:8 i003((" ")) space:20 h003((" ")) space:8
+  space:38
+  space:38
+  space:38
+  space:8 i004((" ")) space:20 h004((" ")) space:8
+  space:38
+  o001(" ") space:36 o002((" "))
+  space:38
+  space:8 i005((" ")) space:20 h005((" ")) space:8
+  space:38
+  space:38
+  space:38
+  space:8 i006((" ")) space:20 h006((" ")) space:8
+  space:38
+  space:38
+  space:38
+  space:8 i007((" ")) space:20 h007((" ")) space:8
+  space:38
+  space:38
+  space:38
+  space:8 i008((" ")) space:20 h008((" ")) space:8
+
+  o001 --- i001
+  o001 --- i002
+  o001 --- i003
+  o001 --- i004
+  o001 --- i005
+  o001 --- i006
+  o001 --- i007
+  o001 --- i008
 
   i001 --- h001
   i001 --- h002
@@ -106,14 +115,14 @@ block-beta
   i008 --- h008
   
   
-  h001 --- o001
-  h002 --- o001
-  h003 --- o001
-  h004 --- o001
-  h005 --- o001
-  h006 --- o001
-  h007 --- o001
-  h008 --- o001
+  h001 --- o002
+  h002 --- o002
+  h003 --- o002
+  h004 --- o002
+  h005 --- o002
+  h006 --- o002
+  h007 --- o002
+  h008 --- o002
 ```
 
 ---
