@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2048</title>
+<style>
+  :root {
+    --cell: clamp(56px, 18vw, 106px);
+    --gap: calc(var(--cell) * 0.11);
+    --radius: calc(var(--cell) * 0.09);
+    --slide: 100ms;
+    --pop: 140ms;
+    --fade: 1s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root { --slide: 0ms; --pop: 0ms; --fade: 0ms; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #161616;
+    color: #fff;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+  }
+  .game { width: calc(var(--cell) * 4 + var(--gap) * 5); }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  h1 { margin: 0; font-size: 48px; line-height: 1; font-weight: 800; }
+  .score {
+    background: #2a2a2a;
+    border-radius: 6px;
+    height: 44px;
+    padding: 0 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    min-width: 80px;
+    margin-right: auto;
+  }
+  .score small { display: block; font-size: 10px; line-height: 1.2; letter-spacing: .08em; color: #9a9a9a; }
+  .score span { font-size: 18px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+  button {
+    background: #848484;
+    color: #fff;
+    border: 0;
+    border-radius: 6px;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  button:hover { background: #909090; }
+  button[aria-pressed="true"] { background: #e8e8e8; color: #161616; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  .board {
+    position: relative;
+    padding: var(--gap);
+    background: #2a2a2a;
+    border-radius: calc(var(--radius) * 1.5);
+    display: grid;
+    grid-template-columns: repeat(4, var(--cell));
+    gap: var(--gap);
+    touch-action: none;
+  }
+  .slot {
+    width: var(--cell);
+    height: var(--cell);
+    background: #000;
+    border-radius: var(--radius);
+  }
+  .tiles { position: absolute; inset: var(--gap); }
+  .tile {
+    position: absolute;
+    width: var(--cell);
+    height: var(--cell);
+    transform: translate(
+      calc(var(--c) * (var(--cell) + var(--gap))),
+      calc(var(--r) * (var(--cell) + var(--gap)))
+    );
+    transition: transform var(--slide) ease-in-out;
+  }
+  .tile-inner {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+    font-weight: 800;
+    font-size: calc(var(--cell) * .42);
+    font-variant-numeric: tabular-nums;
+  }
+  .tile[data-digits="3"] .tile-inner { font-size: calc(var(--cell) * .36); }
+  .tile[data-digits="4"] .tile-inner { font-size: calc(var(--cell) * .28); }
+  .tile[data-digits="5"] .tile-inner { font-size: calc(var(--cell) * .22); }
+  .tile.grow .tile-inner { animation: grow var(--pop) ease-out both; }
+  .tile.pop .tile-inner { animation: pop var(--pop) ease-in-out; }
+  .tile.merging { z-index: 0; }
+  .tile { z-index: 1; }
+  @keyframes grow { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes pop { 50% { transform: scale(1.15); } }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    visibility: hidden;
+    opacity: 0;
+    place-items: center;
+    align-content: center;
+    gap: 16px;
+    background: rgba(0, 0, 0, .7);
+    border-radius: inherit;
+    z-index: 2;
+    font-size: 36px;
+    font-weight: 800;
+  }
+  .board.over .overlay { visibility: visible; opacity: 1; transition: opacity var(--fade) ease-in; }
+  .hint { margin-top: 12px; color: #7a7a7a; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<main class="game">
+  <header>
+    <h1>2048</h1>
+    <div class="score"><small>SCORE</small><span id="score">0</span></div>
+    <button id="ai" aria-pressed="false" disabled title="Train a model first: python train.py">Watch AI</button>
+    <button id="new">New game</button>
+  </header>
+  <div class="board" id="board">
+    <div class="tiles" id="tiles"></div>
+    <div class="overlay">Game over<button id="retry">Try again</button></div>
+  </div>
+  <p class="hint" id="hint">Arrow keys or WASD to play</p>
+</main>
+
+<script>
+  const KEYS = {
+    ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down",
+    a: "left", d: "right", w: "up", s: "down",
+  };
+  const board = document.getElementById("board");
+  const layer = document.getElementById("tiles");
+  const scoreEl = document.getElementById("score");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const SLIDE_MS = reducedMotion ? 0 : 100;
+
+  for (let i = 0; i < 16; i++) {
+    const slot = document.createElement("div");
+    slot.className = "slot";
+    board.insertBefore(slot, layer);
+  }
+
+  let tiles = new Map();          // "r,c" -> tile element
+  let pending = null;             // { timer, finish } for the slide in progress
+  let inFlight = 0;
+
+  const key = ([r, c]) => `${r},${c}`;
+  const BASE_GRAY = 2; // #020202 baseline; tile "2" is baseline + 12
+  const gray = (value) => Math.min(255, BASE_GRAY + 12 * Math.log2(value));
+
+  function makeTile([r, c], value, effect) {
+    const el = document.createElement("div");
+    el.className = "tile" + (effect ? ` ${effect}` : "");
+    const inner = document.createElement("div");
+    inner.className = "tile-inner";
+    el.append(inner);
+    setValue(el, value);
+    place(el, [r, c]);
+    layer.append(el);
+    return el;
+  }
+
+  function setValue(el, value) {
+    const g = gray(value);
+    el.dataset.value = value;
+    el.dataset.digits = Math.min(5, String(value).length);
+    el.firstChild.textContent = value;
+    el.firstChild.style.background = `rgb(${g}, ${g}, ${g})`;
+  }
+
+  function place(el, [r, c]) {
+    el.style.setProperty("--r", r);
+    el.style.setProperty("--c", c);
+  }
+
+  function rebuild(matrix, spawn = []) {
+    layer.replaceChildren();
+    tiles = new Map();
+    const fresh = new Set(spawn.map((s) => key(s.at)));
+    matrix.forEach((row, r) => row.forEach((value, c) => {
+      if (value) tiles.set(key([r, c]), makeTile([r, c], value, fresh.has(key([r, c])) ? "grow" : ""));
+    }));
+  }
+
+  function inSync(matrix) {
+    let count = 0;
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      const value = matrix[r][c];
+      if (!value) continue;
+      count++;
+      const el = tiles.get(key([r, c]));
+      if (!el || Number(el.dataset.value) !== value) return false;
+    }
+    return count === tiles.size;
+  }
+
+  function finishPending() {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending.finish();
+  }
+
+  function animate(msg) {
+    finishPending();
+    const next = new Map();
+    const dying = [];
+    const mergedAt = new Map();
+
+    for (const t of msg.transitions) {
+      const el = tiles.get(key(t.from));
+      if (!el) continue;
+      place(el, t.to);
+      el.classList.remove("grow", "pop");
+      if (t.merged) {
+        el.classList.add("merging");
+        dying.push(el);
+        mergedAt.set(key(t.to), { at: t.to, value: t.value * 2 });
+      } else {
+        next.set(key(t.to), el);
+      }
+    }
+    tiles = next;
+
+    const finish = () => {
+      pending = null;
+      dying.forEach((el) => el.remove());
+      for (const [k, m] of mergedAt) tiles.set(k, makeTile(m.at, m.value, "pop"));
+      for (const s of msg.spawn) tiles.set(key(s.at), makeTile(s.at, s.value, "grow"));
+      if (!inSync(msg.matrix)) rebuild(msg.matrix);
+    };
+    pending = { finish, timer: setTimeout(finish, SLIDE_MS) };
+  }
+
+  function render(msg) {
+    scoreEl.textContent = msg.score;
+    board.classList.toggle("over", msg.game_over);   // the CSS fade covers the last move's animation
+    if (msg.moved) animate(msg);
+    else if (msg.spawn.length) { finishPending(); rebuild(msg.matrix, msg.spawn); }
+  }
+
+  const aiBtn = document.getElementById("ai");
+  const hint = document.getElementById("hint");
+  const ARROWS = { left: "←", up: "↑", right: "→", down: "↓" };
+  let autoplay = false;
+  let aiTimer = null;
+
+  function setAutoplay(on) {
+    autoplay = on;
+    aiBtn.setAttribute("aria-pressed", on);
+    hint.textContent = on ? "AI playing…" : "Arrow keys or WASD to play";
+    clearTimeout(aiTimer);
+    if (on) send("ai");
+  }
+
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if ("model" in msg) { aiBtn.disabled = !msg.model; if (msg.model) aiBtn.title = ""; return; }
+    inFlight = Math.max(0, inFlight - 1);
+    render(msg);
+    if (msg.ai) hint.textContent = `AI played ${ARROWS[msg.ai]}`;
+    if (autoplay && msg.game_over) setAutoplay(false);
+    else if (autoplay) aiTimer = setTimeout(() => send("ai"), SLIDE_MS + 40);
+  };
+
+  function send(action) {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (action !== "reset" && inFlight >= 2) return;
+    inFlight++;
+    ws.send(JSON.stringify({ action }));
+  }
+
+  addEventListener("keydown", (e) => {
+    const action = KEYS[e.key] ?? KEYS[e.key.toLowerCase()];
+    if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    if (autoplay) setAutoplay(false);
+    send(action);
+  });
+  aiBtn.onclick = () => setAutoplay(!autoplay);
+  document.getElementById("new").onclick = () => send("reset");
+  document.getElementById("retry").onclick = () => send("reset");
+</script>
+</body>
+</html>
