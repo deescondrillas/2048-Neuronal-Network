@@ -282,7 +282,7 @@
     inFlight = Math.max(0, inFlight - 1);
     render(msg);
     if (autoplay && msg.game_over) setAutoplay(false);
-    else if (autoplay) aiTimer = setTimeout(() => send("ai"), SLIDE_MS + 0);
+    else if (autoplay) aiTimer = setTimeout(() => send("ai"), SLIDE_MS + 40);
   };
 
   function send(action) {
