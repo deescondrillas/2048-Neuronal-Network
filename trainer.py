@@ -44,7 +44,7 @@ def choose(net, matrix, lookahead=True):
   return options[int(np.argmax(q))]
 
 def train(net, games, lr, path, every=500):
-  game, best, scores, tiles, start = Game(), 0, [], [], time.time()
+  game, scores, tiles, start = Game(), [], [], time.time()
   every = min(every, games)
   for n in range(1, games + 1):
     rate = lr * (1 - 0.9 * n / games)  # baja de lr a lr/10
@@ -62,7 +62,7 @@ def train(net, games, lr, path, every=500):
     if n % every == 0:
       avg, reached = np.mean(scores), 100 * np.mean(np.array(tiles) >= 2048)
       print(f"juego {n:>6} | promedio {avg:>6.0f} | 2048 en {reached:5.1f} % | máx {max(tiles):>5} | {time.time() - start:>5.0f} s", flush=True)
-      if avg > best:
-        best = avg
+      if avg > net.score:
+        net.score = avg
         net.save(path)
       scores, tiles = [], []

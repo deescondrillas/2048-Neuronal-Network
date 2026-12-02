@@ -17,6 +17,7 @@ class Network:
     rng = np.random.default_rng()
     self.W = [rng.normal(0, np.sqrt(2 / n_in), (n_out, n_in)) for n_in, n_out in zip(sizes[:-1], sizes[1:])]
     self.b = [np.zeros(n_out) for n_out in sizes[1:]]
+    self.score = 0  # mejor promedio con el que se guardaron los pesos
 
   def forward(self, x):
     self.a = [x]
@@ -35,12 +36,14 @@ class Network:
       self.b[l] -= lr * grad_b
 
   def save(self, path):
-    np.savez(path, **{f"W{l}": W for l, W in enumerate(self.W)}, **{f"b{l}": b for l, b in enumerate(self.b)})
+    np.savez(path, score=self.score, **{f"W{l}": W for l, W in enumerate(self.W)}, **{f"b{l}": b for l, b in enumerate(self.b)})
 
   @classmethod
   def load(cls, path):
     data = np.load(path)
     net = cls()
-    net.W = [data[f"W{l}"] for l in range(len(data.files) // 2)]
-    net.b = [data[f"b{l}"] for l in range(len(data.files) // 2)]
+    layers = range(len(data.files) // 2)
+    net.W = [data[f"W{l}"] for l in layers]
+    net.b = [data[f"b{l}"] for l in layers]
+    net.score = float(data["score"])
     return net

@@ -18,5 +18,7 @@ if __name__ == "__main__":
   p.add_argument("--games", type=int, default=1000)
   p.add_argument("--resume", action="store_true", help="continuar desde weights.npz")
   args = p.parse_args()
-  net = Network.load(WEIGHTS) if args.resume else Network((256, *HIDDEN, 1))
-  train(net, args.games, LR, WEIGHTS)
+  if args.resume:
+    train(Network.load(WEIGHTS), args.games, LR / 10, WEIGHTS)
+  else:
+    train(Network((256, *HIDDEN, 1)), args.games, LR, WEIGHTS)
