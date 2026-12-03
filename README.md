@@ -143,6 +143,10 @@ python train.py --games 10000 --resume    # Continuar
 
 ---
 
+<p align="center"><img width="512" alt="Image 02-12-2026 at 21 27" src="https://github.com/user-attachments/assets/45de7f8e-c944-403d-8227-644f273ea0f7" /></p>
+
+---
+
 ## Estructura
 ```
 📂 2048-Neuronal-Network
